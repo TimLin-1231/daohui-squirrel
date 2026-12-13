@@ -14,8 +14,9 @@
 --                      names it and the menu is built again
 --   wrap(...)          asus_compact.lua (the last filter, where the rows have
 --                      their final numbers) swaps that one candidate
---   before_key(...)    asus_shift.lua, the first processor: any key but the
---                      ones that move the highlight puts the real candidate
+--   before_key(...)    asus_shift.lua, the first processor after asus_caps
+--                      (which only re-sends a key, through it): any key but
+--                      the ones that move the highlight puts the real candidate
 --                      back first, so picking, learning and forgetting never
 --                      see the stand-in
 --
@@ -24,8 +25,10 @@
 local M = {}
 
 local HL = "asus_list_hl"  -- "<row>\t<segment start>\t<input>", or ""
-local XK_Up, XK_Down, XK_Page_Up, XK_Page_Down = 0xff52, 0xff54, 0xff55, 0xff56
+local XK_Left, XK_Up, XK_Right, XK_Down = 0xff51, 0xff52, 0xff53, 0xff54
+local XK_Page_Up, XK_Page_Down = 0xff55, 0xff56
 local MOVES = { [XK_Up] = true, [XK_Down] = true, [XK_Page_Up] = true, [XK_Page_Down] = true }
+local PAGE_ARROWS = { [XK_Left] = true, [XK_Right] = true }
 local MODIFIERS = { [0xffe1] = true, [0xffe2] = true, [0xffe3] = true, [0xffe4] = true,
                     [0xffe9] = true, [0xffea] = true, [0xffe5] = true }
 
@@ -78,12 +81,16 @@ function M.restore(ctx)
   if seg and seg.menu and seg.menu:prepare(index + 1) > index then seg.selected_index = index end
 end
 
--- First thing for every key pressed (asus_shift.lua).
+-- First thing for every key pressed (asus_shift.lua; asus_caps before it
+-- only re-sends a key).
 function M.before_key(key, ctx)
   if (ctx:get_property(HL) or "") == "" then return end
   local code = key.keycode
   if MODIFIERS[code] then return end
-  if MOVES[code] and key.modifier == 0 and current(ctx) then return end  -- highlight() follows
+  if (MOVES[code] or (PAGE_ARROWS[code] and (ctx:get_property("asus_edit") or "") == ""))
+      and key.modifier == 0 and current(ctx) then
+    return  -- highlight() follows
+  end
   M.restore(ctx)
 end
 

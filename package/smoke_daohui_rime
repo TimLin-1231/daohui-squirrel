@@ -59,6 +59,16 @@ deploy)
         echo "FAIL  asus_zhuyin is not in the deployed schema_list"
         status=1
     fi
+    # A stale prebuild can still type with the old six translators.
+    schema="$(deployed asus_zhuyin.schema.yaml)"
+    if [ "$(grep -cF 'lua_translator@' "${schema}")" = 1 ] &&
+        grep -qF 'lua_translator@*asus_translate' "${schema}" &&
+        [ -s "${shared}/lua/asus_translate.lua" ]; then
+        echo "ok    one Lua translator (asus_translate)"
+    else
+        echo "FAIL  expected only asus_translate and its module in SharedSupport"
+        status=1
+    fi
     exit "${status}"
     ;;
 keys)
@@ -158,9 +168,10 @@ keys)
         grep $'\trequest\t' "${work}/fix3.out" || true
         status=1
     fi
-    if ls "${work}/log"/*.ERROR* > /dev/null 2>&1 && grep -q "asus_fix" "${work}/log"/*.ERROR*; then
-        echo "FAIL  Lua errors from asus_fix:"
-        grep "asus_fix" "${work}/log"/*.ERROR* | tail -5
+    # The combined translator logs failed module loads and continues.
+    if ls "${work}/log"/*.ERROR* > /dev/null 2>&1 && grep -Eq "asus_fix|asus_translate" "${work}/log"/*.ERROR*; then
+        echo "FAIL  Lua errors from asus_fix or asus_translate:"
+        grep -E "asus_fix|asus_translate" "${work}/log"/*.ERROR* | tail -5
         status=1
     fi
     exit "${status}"

@@ -24,7 +24,8 @@ schema:
 
 engine:
   processors:
-    - lua_processor@*asus_shift  # double-tap Shift; must see every key, so first
+    - lua_processor@*asus_caps  # Windows: Chinese mode types as if the Caps Lock light were off
+    - lua_processor@*asus_shift  # double-tap Shift; must see every key (asus_caps re-sends what it changes)
     - lua_processor@*asus_fix*processor  # Ctrl+R: AI correction (the front end asks the model)
     - lua_processor@*asus_learn*processor  # Shift/Ctrl+Delete forgets; learns on commit
     - lua_processor@*asus_english*processor  # English mode: words with guesses
@@ -53,13 +54,14 @@ engine:
     - punct_segmentor
     - fallback_segmentor
   translators:
-    - lua_translator@*asus_fix*translator  # the AI correction, then the original
     - punct_translator
-    - lua_translator@*asus_symbols*translator
-    - lua_translator@*asus_shortcuts  # rime/shortcuts.txt
-    - lua_translator@*asus_lang*translator  # English words, dropped stray keys
-    - lua_translator@*asus_typo*translator  # keys that are no syllable (typo)
-    - lua_translator@*asus_edit*translator  # locks the text before the editing cursor
+    # The six Lua translators, in this order, as one (lua/asus_translate.lua:
+    # the bundled librime-lua runs a full Lua garbage collection per Lua
+    # translator per key): asus_fix (the AI correction, then the original),
+    # asus_symbols, asus_shortcuts (rime/shortcuts.txt), asus_lang (English
+    # words, dropped stray keys), asus_typo (keys that are no syllable),
+    # asus_edit (locks the text before the editing cursor).
+    - lua_translator@*asus_translate
     - script_translator
   filters:
     - simplifier@zh_hans
@@ -128,6 +130,19 @@ translator:
   # only lifting typo sentences from 0% to 22%. Typo handling is done in Lua
   # instead, only when the input is not valid Zhuyin (stage 3).
   enable_correction: false
+
+# Pure language-model translator (same dictionary and octagram, no userdb),
+# lazily created by lua/asus_shared.lua only when lua/asus_learn.lua needs to
+# compare userdb overrides against the base language model.
+clean_translator:
+  __include: bopomofo_tw.schema:/translator
+  dictionary: terra_pinyin.asus
+  prism: asus_zhuyin
+  enable_correction: false
+  enable_user_dict: false
+  contextual_suggestions: false
+  max_homophones: 7
+  max_homographs: 7
 
 # Symbol keyboard for ` (lua/asus_symbols.lua). Each item is "<key><symbol>",
 # items separated by spaces; uppercase / shifted keys are typed with Shift.

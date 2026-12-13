@@ -2,6 +2,7 @@ DAOHUI_DATA_LICENSES.txt
 asus_zhuyin.schema.yaml
 default.yaml
 grammar.yaml
+lua\asus_caps.lua
 lua\asus_clock.lua
 lua\asus_compact.lua
 lua\asus_edit.lua
@@ -16,11 +17,13 @@ lua\asus_learn.lua
 lua\asus_list.lua
 lua\asus_predict.lua
 lua\asus_quick.lua
+lua\asus_shared.lua
 lua\asus_shift.lua
 lua\asus_shortcuts.lua
 lua\asus_symbols.lua
 lua\asus_sync.lua
 lua\asus_tab.lua
+lua\asus_translate.lua
 lua\asus_tw.lua
 lua\asus_typo.lua
 lua\asus_zhuyin_data.lua
@@ -34,6 +37,8 @@ opencc\asus_en_prefix.json
 opencc\asus_en_prefix.ocd2
 opencc\asus_next.json
 opencc\asus_next.ocd2
+opencc\asus_next_word.json
+opencc\asus_next_word.ocd2
 opencc\asus_seg.json
 opencc\asus_seg.ocd2
 opencc\asus_tw.json
