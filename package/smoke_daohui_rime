@@ -14,8 +14,9 @@
 #       schema cannot be selected; prints what the schema shows and any Lua
 #       errors from the log. Also fails if BackSpace after finished
 #       syllables leaves the typed keys showing instead of Chinese, and on
-#       any ERROR line in librime's log other than the missing language model
-#       (a table the package forgot, a Lua error).
+#       any ERROR line in librime's log or on stderr, where the plugins log,
+#       other than the missing language model (a table the package forgot, a
+#       Lua error).
 #
 #   smoke_daohui_rime errors <ERROR log file>...
 #       Only that last check, on the files given.
@@ -94,10 +95,18 @@ keys)
     tool="${work}/rime_keys"
     clang -std=c11 -Wall -Wextra -o "${tool}" "${root}/tools/rime_keys.c" \
         -I "${root}/librime/src" -L "${frameworks}" -lrime.1 -Wl,-rpath,"${frameworks}"
+    # Every plugin (librime-lua with its OpenCC, octagram) has a glog of its own
+    # that librime does not set up: what they log goes to stderr, not to the
+    # log folder. A missing table or a Lua error shows only there.
+    plugins="${work}/stderr.txt"
+    type_keys() {
+        perl -e 'alarm 900; exec @ARGV' "${tool}" "${shared}" "${work}/user" "${work}/log" \
+            asus_zhuyin "$@" 2>> "${plugins}"
+    }
     # ㄋㄧˇ ㄏㄠˇ (你好) in the Dachen layout, then Escape; an English word.
     start=$(date +%s)
     status=0
-    perl -e 'alarm 900; exec @ARGV' "${tool}" "${shared}" "${work}/user" "${work}/log" asus_zhuyin \
+    type_keys \
         'su3cl3' '{Escape}' 'hello' '{Escape}' > "${work}/keys.out" || status=$?
     echo "rime_keys took $(( $(date +%s) - start )) s, exit ${status}"
     cat "${work}/keys.out"
@@ -107,7 +116,10 @@ keys)
         echo "--- errors logged by librime (last 60 lines)"
         tail -60 "${work}/log"/*.ERROR*
     fi
-    lua_errors="$(cat "${work}/log"/*.WARNING* 2>/dev/null | grep -ci 'lua' || true)"
+    echo "--- warnings, errors and messages on stderr (last 40 lines)"
+    grep -vE '^I[0-9]{8} ' "${plugins}" | tail -40 || true
+    lua_errors="$(cat "${work}/log"/*.WARNING* "${plugins}" 2>/dev/null |
+        grep -E '^[WEF][0-9]{8} ' | grep -ci 'lua' || true)"
     echo "info  log lines mentioning Lua at WARNING or above: ${lua_errors}"
     if grep -q '你好' "${work}/keys.out"; then
         echo "ok    你好 is offered for su3cl3"
@@ -118,7 +130,7 @@ keys)
     # (lua/asus_keys.lua); what is left must still show as Chinese, not as
     # the keys typed (seen on a Mac with 1.1.2.18).
     echo "--- BackSpace"
-    perl -e 'alarm 900; exec @ARGV' "${tool}" "${shared}" "${work}/user" "${work}/log" asus_zhuyin \
+    type_keys \
         'ji3rup wu0 cp3cl3' '{BackSpace}' '{BackSpace}' '{BackSpace}' '{Escape}' \
         'su3cl3a87' '{BackSpace}' '{BackSpace}' '{Escape}' \
         '5k4ek7jp4wu6' '{BackSpace}' '{BackSpace}' '{Escape}' \
@@ -147,7 +159,7 @@ keys)
     echo "--- Ctrl+R"
     keys='fu/3tj/6vup fu32j/4u/4m/4t/6g4'
     fix_run() {
-        perl -e 'alarm 900; exec @ARGV' "${tool}" "${shared}" "${work}/user" "${work}/log" asus_zhuyin \
+        type_keys \
             '@opt:_asus_fix=1' "${keys}" '{Control+r}' "@answer:$1" '{Return}'
     }
     fix_run '請重新啟動應用程式' > "${work}/fix0.out" || status=$?
@@ -176,7 +188,7 @@ keys)
     fi
     # An answer that changes nothing is followed by a second request (any
     # tone), answered as DaoHuiAI.swift would after F23.
-    perl -e 'alarm 900; exec @ARGV' "${tool}" "${shared}" "${work}/user" "${work}/log" asus_zhuyin \
+    type_keys \
         '@opt:_asus_fix=1' "${keys}" '{Control+r}' "@answer:${ime}" "@answer:${want}" '{Return}' \
         > "${work}/fix3.out" || status=$?
     committed="$(awk -F'\t' '$1 == "{Return}" && $2 == "commit" { print $3 }' "${work}/fix3.out")"
@@ -189,7 +201,7 @@ keys)
     fi
     # The combined translator logs failed module loads and continues, and a
     # missing OpenCC table only shows here.
-    unexpected="$(unexpected_errors "${work}/log"/*.ERROR*)"
+    unexpected="$(unexpected_errors "${work}/log"/*.ERROR* "${plugins}")"
     if [ -n "${unexpected}" ]; then
         echo "FAIL  errors in librime's log other than the missing language model:"
         echo "${unexpected}" | cut -d']' -f2- | sort | uniq -c | sort -rn | head -10
