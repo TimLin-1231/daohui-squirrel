@@ -161,6 +161,20 @@ jobs:
             echo "::error::the error check let a missing table through"; exit 1
           fi
           bash package/smoke_daohui_rime keys "${APP}" "${RUNNER_TEMP}/daohui-keys"
+          # The same test on a copy without one table must fail, for that reason.
+          broken="${RUNNER_TEMP}/broken/DaoHui.app"
+          mkdir -p "${RUNNER_TEMP}/broken"
+          ditto "${APP}" "${broken}"
+          ls "${broken}/Contents/SharedSupport/opencc/"asus_next_word.*
+          rm "${broken}/Contents/SharedSupport/opencc/"asus_next_word.*
+          if bash package/smoke_daohui_rime keys "${broken}" "${RUNNER_TEMP}/broken-keys" > "${RUNNER_TEMP}/broken.txt" 2>&1; then
+            tail -20 "${RUNNER_TEMP}/broken.txt"
+            echo "::error::the typing test passed without the asus_next_word table"; exit 1
+          fi
+          sed -n '/^FAIL/,$p' "${RUNNER_TEMP}/broken.txt"
+          grep -q "^FAIL  errors in librime's log" "${RUNNER_TEMP}/broken.txt"
+          grep -q "asus_next_word" "${RUNNER_TEMP}/broken.txt"
+          echo "ok    the typing test fails without the asus_next_word table"
 
       - name: Sparkle appcast
         if: startsWith(github.ref, 'refs/tags/v') && env.HAVE_SPARKLE_PRIVATE_KEY == 'true'
