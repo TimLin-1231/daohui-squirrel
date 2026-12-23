@@ -351,16 +351,20 @@ Traditional › 島輝. Put the language model, `terra_pinyin.personal.dict.yaml
 `shortcuts.txt` and `*.custom.yaml` into `~/Library/DaoHui/` and choose 重新部署.
 Avoid `make install-release` (it changes the owner of `/Library/Input Methods`).
 
-## Not verified (nothing was built here)
+## What is verified where
 
-Everything was prepared on Windows, where macOS code cannot be built. Checked here:
+The code is written on Windows, where macOS code cannot be built. Every push to
+`daohui` is built, packaged, deployed and typed with on GitHub's Mac (the workflow
+above); whatever needs a person at a Mac is listed in `docs/dev/OPEN.md` of
+rime-asus-zhuyin. Checked on Windows before the first build:
 the project file parses as an OpenStep plist with every object reference resolving
 (it keeps upstream's two duplicate object ids from `add_data_files`); the plists, the
 xcstrings and the asset catalog JSON parse; `bash -n` passes for every shell script and
 every `run:` block of the workflow; `copy_daohui_data` was dry-run (42 files, stale
 files removed, `FILES.txt` mismatch detected); the colour conversion was checked against
 `weasel.custom.yaml`; `tools/rime_keys.c` parses with clang (clang-tidy) against
-librime's `rime_api.h`. Not verified until the first CI run or a Mac:
+librime's `rime_api.h`. Open at that time (the CI builds since then settled those about
+compiling, packaging and signing):
 
 - The Swift compiles (small, reviewed changes: `DaoHuiBrand.swift`, the single input
   mode, the Sparkle start switch).
@@ -374,8 +378,14 @@ librime's `rime_api.h`. Not verified until the first CI run or a Mac:
   font sizes), Ctrl+punctuation, the unsigned `.pkg` through Gatekeeper, Sparkle with a
   real key.
 
-Upstream fixes after 1.1.2 that were not taken (candidates for a later merge):
-`52d3bc3` (finalize stranded composition), `c2280ad` (Caps Lock state on activation),
-`151a43c` (ghost "a" from remote-desktop modifier events), `8ce1020`/`1dde022` (direct
-commits in marked-text clients, Alacritty), `8418c95`, `769ae42`, `325b614`,
-librime 1.17.0.
+Upstream fixes after 1.1.2 taken on 2026-12-22, adapted to 1.1.2's code: `52d3bc3` and
+the delivery part of `8418c95` (an input source switched away by another process: what
+was being typed is committed, the panel hidden; DaoHui does it only when something is
+being typed), `c2280ad` (Caps Lock state on activation), `151a43c` (ghost "a" from
+remote-desktop modifier events), `769ae42` (clicks taken by paging buttons no longer
+shown).
+
+Not taken (candidates for a later merge): `8ce1020`/`1dde022` (direct commits in
+marked-text clients, Alacritty), `d220b92` (line breaks inside a character: only in
+layouts without a label first), `325b614`, `5304e30` and the other macOS 26 glass and
+menu-bar icon work, librime 1.19.0 (with `822ed90`).

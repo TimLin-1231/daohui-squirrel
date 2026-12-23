@@ -295,14 +295,16 @@ final class SquirrelView: NSView {
     if let sublayers = pagingLayer.sublayers, !sublayers.isEmpty {
       self.layer?.addSublayer(pagingLayer)
     }
+    // (Also when there is no paging button: the old paths took clicks
+    // meant for candidates, upstream 769ae42.)
+    self.downPath = downPath?.copy()
+    self.upPath = upPath?.copy()
     let flipTransform = CGAffineTransform(scaleX: 1, y: -1).translatedBy(x: 0, y: -dirtyRect.height)
     if let downPath {
       panelPath.addPath(downPath, transform: flipTransform)
-      self.downPath = downPath.copy()
     }
     if let upPath {
       panelPath.addPath(upPath, transform: flipTransform)
-      self.upPath = upPath.copy()
     }
 
     shape.path = panelPath

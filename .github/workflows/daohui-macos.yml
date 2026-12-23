@@ -150,9 +150,17 @@ jobs:
       - name: Deploy test (librime of the app, empty user folder)
         run: bash package/smoke_daohui_rime deploy "${APP}" "${RUNNER_TEMP}/daohui-deploy"
 
-      - name: Typing test with the Lua scripts (informational)
-        continue-on-error: true
-        run: bash package/smoke_daohui_rime keys "${APP}" "${RUNNER_TEMP}/daohui-keys"
+      # Not informational any more: a release must type.
+      - name: Typing test with the Lua scripts
+        run: |
+          # The error check itself must be able to fail.
+          printf 'E20261222 00:00:00.000000 0x1 octagram.cc:180] failed to load grammar database: wanxiang-lts-zh-hant\n' > "${RUNNER_TEMP}/known.ERROR"
+          printf 'E20261222 00:00:00.000000 0x1 mapped_file.cc:78] attempt to open non-existent file opencc/asus_next_word.ocd2\n' > "${RUNNER_TEMP}/new.ERROR"
+          bash package/smoke_daohui_rime errors "${RUNNER_TEMP}/known.ERROR"
+          if bash package/smoke_daohui_rime errors "${RUNNER_TEMP}/known.ERROR" "${RUNNER_TEMP}/new.ERROR"; then
+            echo "::error::the error check let a missing table through"; exit 1
+          fi
+          bash package/smoke_daohui_rime keys "${APP}" "${RUNNER_TEMP}/daohui-keys"
 
       - name: Sparkle appcast
         if: startsWith(github.ref, 'refs/tags/v') && env.HAVE_SPARKLE_PRIVATE_KEY == 'true'

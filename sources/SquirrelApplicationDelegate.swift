@@ -8,6 +8,7 @@
 import UserNotifications
 import Sparkle
 import AppKit
+import InputMethodKit
 
 final class SquirrelApplicationDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate, SPUStandardUserDriverDelegate, UNUserNotificationCenterDelegate {
   static let rimeWikiURL = URL(string: "https://github.com/rime/home/wiki")!
@@ -301,6 +302,28 @@ final class SquirrelApplicationDelegate: NSObject, NSApplicationDelegate, SPUUpd
     let notifCenter = DistributedNotificationCenter.default()
     notifCenter.addObserver(forName: .init(DaoHuiBrand.reloadNotification), object: nil, queue: nil, using: rimeNeedsReload)
     notifCenter.addObserver(forName: .init(DaoHuiBrand.syncNotification), object: nil, queue: nil, using: rimeNeedsSync)
+    // (The default holds notifications back while this process is inactive,
+    // which it is right after the user switched away: upstream 8418c95.)
+    notifCenter.addObserver(self, selector: #selector(inputSourceChanged(_:)),
+                            name: .init(kTISNotifySelectedKeyboardInputSourceChanged as String),
+                            object: nil, suspensionBehavior: .deliverImmediately)
+  }
+
+  // macOS 26 does not call deactivateServer when another process switches the
+  // input source (TISSelectInputSource): what was being typed was lost and the
+  // candidate panel stayed on the screen (upstream 52d3bc3). After a switch
+  // from the menu bar there is nothing left to do here.
+  @objc func inputSourceChanged(_: Notification) {
+    DispatchQueue.main.async { [weak self] in
+      guard !SquirrelInstaller.daoHuiIsSelected(), let panel = self?.panel else { return }
+      // (Only when something is being typed: an empty text would be inserted
+      // over the application's selection.)
+      if let controller = panel.inputController, controller.isComposing {
+        controller.deactivateServer(controller.client())
+      } else {
+        panel.hide()
+      }
+    }
   }
 
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

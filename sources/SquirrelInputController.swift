@@ -67,9 +67,21 @@ final class SquirrelInputController: IMKInputController {
       }
       // print("[DEBUG] FLAGSCHANGED client: \(sender ?? "nil"), modifiers: \(modifiers)")
       var rimeModifiers: UInt32 = SquirrelKeycode.osxModifiersToRime(modifiers: modifiers)
-      // For flags-changed event, keyCode is available since macOS 10.15
-      // (#715)
-      let rimeKeycode: UInt32 = SquirrelKeycode.osxKeycodeToRime(keycode: event.keyCode, keychar: nil, shift: false, caps: false)
+      // For flags-changed event, keyCode is available since macOS 10.15 (#715)
+      // Some remote desktop software sends flagsChanged events with keyCode 0
+      // (kVK_ANSI_A) instead of the modifier's, which typed a ghost "a": the
+      // key is then inferred from the flags that changed (upstream 151a43c).
+      var keyCode = event.keyCode
+      if !SquirrelKeycode.modifierKeycodes.contains(keyCode) {
+        guard let inferred = SquirrelKeycode.inferModifierKeycode(from: changes) else {
+          lastModifiers = modifiers
+          rimeUpdate()
+          handled = true
+          break
+        }
+        keyCode = inferred
+      }
+      let rimeKeycode: UInt32 = SquirrelKeycode.osxKeycodeToRime(keycode: keyCode, keychar: nil, shift: false, caps: false)
 
       if changes.contains(.capsLock) {
         // NOTE: rime assumes XK_Caps_Lock to be sent before modifier changes,
@@ -100,6 +112,13 @@ final class SquirrelInputController: IMKInputController {
       Self.lastKeyTime = ProcessInfo.processInfo.systemUptime
       // ignore Command+X hotkeys.
       if modifiers.contains(.command) {
+        // DaoHui: except that a paste comes after what is being typed, as
+        // Ctrl+V does on Windows (lua/asus_keys.lua): what is shown is
+        // committed first, and the application gets the key.
+        if isComposing, event.charactersIgnoringModifiers?.lowercased() == "v" {
+          commitComposition(sender)
+          rimeUpdate()
+        }
         break
       }
 
@@ -188,6 +207,15 @@ final class SquirrelInputController: IMKInputController {
     if keyboardLayout != "" {
       client?.overrideKeyboard(withKeyboardNamed: keyboardLayout)
     }
+    // Activation delivers no flagsChanged event, so lastModifiers may disagree
+    // with the Caps Lock light by now (toggled in another application or input
+    // source); the next Caps Lock press then compared equal to it and was
+    // dropped (upstream c2280ad).
+    if CGEventSource.flagsState(.combinedSessionState).contains(.maskAlphaShift) {
+      lastModifiers.insert(.capsLock)
+    } else {
+      lastModifiers.remove(.capsLock)
+    }
     preedit = ""
   }
 
@@ -203,6 +231,12 @@ final class SquirrelInputController: IMKInputController {
     hidePalettes()
     commitComposition(sender)
     client = nil
+  }
+
+  // DaoHui: keys have been typed that are not committed yet.
+  var isComposing: Bool {
+    guard session != 0, rimeAPI.find_session(session), let input = rimeAPI.get_input(session) else { return false }
+    return input.pointee != 0
   }
 
   override func hidePalettes() {
